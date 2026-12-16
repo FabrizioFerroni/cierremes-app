@@ -481,10 +481,10 @@
             "tsConfig": "tsconfig.spec.json",
             "inlineStyleLanguage": "scss",
             "assets": [
-              "public",
               {
                 "glob": "**/*",
-                "input": "public"
+                "input": "public",
+                "output": "/"
               }
             ],
             "styles": ["src/styles.scss"],
@@ -501,6 +501,7 @@
     }
   },
   "cli": {
+    "analytics": false,
     "schematicCollections": ["@angular-eslint/schematics"]
   }
 }
