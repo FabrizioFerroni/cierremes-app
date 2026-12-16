@@ -1,27 +1,43 @@
-# MisGastosApp
+# Cierre Mes
 
-This project was generated with [Angular CLI](https://github.com/angular/angular-cli) version 18.0.7.
+Aplicación frontend en Angular 18 para la gestión de finanzas personales.
 
-## Development server
+## Versión del software
 
-Run `ng serve` for a dev server. Navigate to `http://localhost:4200/`. The application will automatically reload if you change any of the source files.
+- **Versión actual:** `1.0.0`
+- **Dónde se consulta:** campo `version` en `package.json` (sincronizado con `package-lock.json`).
+- Pendiente: mostrar la versión en la aplicación.
 
-## Code scaffolding
+## Instalación
 
-Run `ng generate component component-name` to generate a new component. You can also use `ng generate directive|pipe|service|class|guard|interface|enum|module`.
+```bash
+npm ci
+```
 
-## Build
+## Configuración al arrancar
 
-Run `ng build` to build the project. The build artifacts will be stored in the `dist/` directory.
+La configuración se lee en tiempo de ejecución al iniciar la aplicación (`APP_INITIALIZER`), nunca en tiempo de compilación:
 
-## Running unit tests
+- En despliegue por contenedor, `config.json` se genera al arrancar a partir de variables de entorno (por ejemplo, la URL base del backend).
+- Una misma imagen sirve para `dev`, `stg` y `prod`.
+- No incluyas valores de entorno, claves ni secretos en el repositorio ni en la imagen.
 
-Run `ng test` to execute the unit tests via [Karma](https://karma-runner.github.io).
+## Ejecución y compilación
 
-## Running end-to-end tests
+- Desarrollo local: `npm start` (sirve en `http://localhost:4200/`).
+- Compilación de producción: `npm run build` (genera los artefactos en `dist/`).
 
-Run `ng e2e` to execute the end-to-end tests via a platform of your choice. To use this command, you need to first add a package that implements end-to-end testing capabilities.
+## Pruebas y verificación
 
-## Further help
-
-To get more help on the Angular CLI use `ng help` or go check out the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+- Pruebas unitarias (Karma / ChromeHeadless):
+  ```bash
+  npx ng test --watch=false --browsers=ChromeHeadless
+  ```
+- Lint:
+  ```bash
+  npx eslint .
+  ```
+- Verificación de tipos:
+  ```bash
+  npx tsc --noEmit -p tsconfig.app.json
+  ```
