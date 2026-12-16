@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
 import { inject, Injectable } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { BaseHttpService } from '@app/shared/services/base-http.service';
 import { map, Observable } from 'rxjs';
 import {
@@ -18,10 +18,145 @@ import * as fs from 'file-saver';
 import { getDate } from '@app/shared/utils/getDate';
 import { capitalizeFirstLetter } from '@app/shared/utils/capitalize';
 
-@Injectable()
+export interface FiltrosMovimientos {
+  texto?: string;
+  cuentaId?: string;
+  categoriaId?: string;
+  tipo?: string;
+  estado?: string;
+}
+
+export interface PaginacionMovimientos {
+  page: number;
+  limit: number;
+}
+
+export interface ResumenMensual {
+  ingresosPagados: number;
+  egresosPagados: number;
+  neto: number;
+  pendientesMes: number;
+  transferenciasMes?: number;
+  variacionPorcentual?: number;
+}
+
+export interface MovimientosMensuales {
+  movimientos: Movimiento[];
+  meta: MovimientoData['meta'];
+  resumen: ResumenMensual;
+}
+
+export interface NuevoMovimiento {
+  fecha: string;
+  concepto: string;
+  movimiento: number;
+  tipo: string;
+  categoria_id: string;
+  cuenta_id: string;
+  estado: string;
+  nota?: string;
+}
+
+export interface NuevaTransferencia {
+  cuentaOrigenId: string;
+  cuentaDestinoId: string;
+  importe: number;
+  fecha: string;
+  concepto?: string;
+}
+
+@Injectable({ providedIn: 'root' })
 export class MovimientosService extends BaseHttpService {
+  private readonly httpClient = inject(HttpClient);
   private dateService = inject(DateService);
   private workbook!: Workbook;
+
+  getMovimientosMensuales(
+    mes: string,
+    paginacion: PaginacionMovimientos = { page: 1, limit: 10 },
+    filtros: FiltrosMovimientos = {}
+  ): Observable<MovimientosMensuales> {
+    let params = new HttpParams()
+      .set('mes', mes)
+      .set('page', String(paginacion.page))
+      .set('limit', String(paginacion.limit));
+
+    if (filtros.texto) params = params.set('texto', filtros.texto);
+    if (filtros.cuentaId) params = params.set('cuentaId', filtros.cuentaId);
+    if (filtros.categoriaId) {
+      params = params.set('categoriaId', filtros.categoriaId);
+    }
+    if (filtros.tipo) params = params.set('tipo', filtros.tipo);
+    if (filtros.estado) params = params.set('estado', filtros.estado);
+
+    return this.httpClient
+      .get<ApiResponse<MovimientosMensuales>>(`${this.apiUrl}/movimientos`, {
+        params,
+      })
+      .pipe(
+        map(respuesta => ({
+          movimientos: respuesta.data?.movimientos ?? [],
+          meta: respuesta.data?.meta,
+          resumen:
+            respuesta.data?.resumen ??
+            ({
+              ingresosPagados: 0,
+              egresosPagados: 0,
+              neto: 0,
+              pendientesMes: 0,
+            } as ResumenMensual),
+        }))
+      );
+  }
+
+  getResumenMensual(mes: string): Observable<ResumenMensual> {
+    return this.httpClient
+      .get<ApiResponse<ResumenMensual> | ResumenMensual>(
+        `${this.apiUrl}/movimientos/resumen`,
+        { params: new HttpParams().set('mes', mes) }
+      )
+      .pipe(map(respuesta => (respuesta as ApiResponse<ResumenMensual>).data ?? (respuesta as ResumenMensual)));
+  }
+
+  crearMovimiento(body: NuevoMovimiento): Observable<ApiResponse<string>> {
+    return this.httpClient.post<ApiResponse<string>>(
+      `${this.apiUrl}/movimientos`,
+      body
+    );
+  }
+
+  editarMovimiento(
+    id: string,
+    body: Partial<NuevoMovimiento>
+  ): Observable<ApiResponse<string>> {
+    return this.httpClient.put<ApiResponse<string>>(
+      `${this.apiUrl}/movimientos/${id}`,
+      body
+    );
+  }
+
+  eliminarMovimiento(id: string): Observable<ApiResponse<string>> {
+    return this.httpClient.delete<ApiResponse<string>>(
+      `${this.apiUrl}/movimientos/${id}`
+    );
+  }
+
+  marcarComoPagado(id: string): Observable<ApiResponse<string>> {
+    return this.httpClient.patch<ApiResponse<string>>(
+      `${this.apiUrl}/movimientos/${id}`,
+      { estado: 'pagado' }
+    );
+  }
+
+  crearTransferencia(
+    body: NuevaTransferencia
+  ): Observable<ApiResponse<string>> {
+    return this.httpClient.post<ApiResponse<string>>(
+      `${this.apiUrl}/transferencias`,
+      body
+    );
+  }
+
   getMovements(page: number, limit: number): Observable<MovimientoData> {
     return this.http
       .get<MovimientoResponse>(
@@ -42,14 +177,42 @@ export class MovimientosService extends BaseHttpService {
       );
   }
 
-  getAllAccounts(): Observable<CuentaMovResponse> {
-    return this.http.get<CuentaMovResponse>(`${this.apiUrl}/cuentas/listar`);
+  private buildListParams(options?: {
+    q?: string;
+    page?: number;
+    limit?: number;
+  }): HttpParams {
+    const page = Math.min(25, Math.max(1, Math.trunc(options?.page ?? 1)));
+    const limit = Math.min(50, Math.max(1, Math.trunc(options?.limit ?? 50)));
+    let params = new HttpParams()
+      .set('page', String(page))
+      .set('limit', String(limit));
+
+    const q = options?.q?.trim().slice(0, 100);
+    if (q) {
+      params = params.set('q', q);
+    }
+    return params;
   }
 
-  getAllCategories(): Observable<CategoriaMovResponse> {
-    return this.http.get<CategoriaMovResponse>(
-      `${this.apiUrl}/categorias/listar`
-    );
+  getAllAccounts(options?: {
+    q?: string;
+    page?: number;
+    limit?: number;
+  }): Observable<CuentaMovResponse> {
+    return this.http.get<CuentaMovResponse>(`${this.apiUrl}/cuentas`, {
+      params: this.buildListParams(options),
+    });
+  }
+
+  getAllCategories(options?: {
+    q?: string;
+    page?: number;
+    limit?: number;
+  }): Observable<CategoriaMovResponse> {
+    return this.http.get<CategoriaMovResponse>(`${this.apiUrl}/categorias`, {
+      params: this.buildListParams(options),
+    });
   }
 
   getMovement(id: string): Observable<ApiResponse<Movimiento>> {
@@ -112,13 +275,13 @@ export class MovimientosService extends BaseHttpService {
     movimientos: Movimiento[]
   ): void {
     const sheet = this.workbook.addWorksheet(nameSheet);
-    sheet.getColumn('A').width = 50; //Concepto
-    sheet.getColumn('B').width = 15; //Pagado / Cobrado
-    sheet.getColumn('C').width = 20; //Tipo
-    sheet.getColumn('D').width = 21; //Movimiento
-    sheet.getColumn('E').width = 21; //Fecha
-    sheet.getColumn('F').width = 25; //Categoria
-    sheet.getColumn('G').width = 25; //Cuenta
+    sheet.getColumn('A').width = 50;
+    sheet.getColumn('B').width = 15;
+    sheet.getColumn('C').width = 20;
+    sheet.getColumn('D').width = 21;
+    sheet.getColumn('E').width = 21;
+    sheet.getColumn('F').width = 25;
+    sheet.getColumn('G').width = 25;
 
     sheet.columns.forEach(c => {
       c.alignment = {
@@ -140,9 +303,7 @@ export class MovimientosService extends BaseHttpService {
     ];
 
     const cabeceraRow = sheet.getRow(1);
-
     cabeceraRow.values = nombresArray;
-
     cabeceraRow.font = { bold: true, size: 12 };
 
     cabeceraRow.eachCell(cell => {
@@ -176,7 +337,7 @@ export class MovimientosService extends BaseHttpService {
         itemData.categoria.nombre ? itemData.categoria.nombre : '-',
         itemData.cuenta.nombre ? itemData.cuenta.nombre : '-',
       ];
-      row.eachCell((cell, colNumber) => {
+      row.eachCell(cell => {
         cell.border = {
           top: { style: 'thin' },
           left: { style: 'thin' },

@@ -22,7 +22,12 @@ import { Categoria } from '@app/features/admin/categorias/response/categoria.res
 import { HttpErrorResponse } from '@angular/common/http';
 import { Severity } from '@app/shared/utils/severity';
 import { ApiResponse } from '@app/shared/response/api-response-ok';
-import { catchError, EMPTY } from 'rxjs';
+import { catchError, EMPTY, map, Observable } from 'rxjs';
+import {
+  PaginatedSelectPage,
+  PaginatedSelectQuery,
+  SearchablePaginatedSelectComponent,
+} from '@app/shared/components/searchable-paginated-select/searchable-paginated-select.component';
 import { CrearMovimientoDto } from '../../dto/create-movimiento.dto';
 import { CalendarModule } from 'primeng/calendar';
 import { RadioButtonModule } from 'primeng/radiobutton';
@@ -44,6 +49,7 @@ import { CurrencyRegex, UUIDRegex } from '@app/shared/functions/regex.patterns';
     DropdownModule,
     CalendarModule,
     RadioButtonModule,
+    SearchablePaginatedSelectComponent,
   ],
   templateUrl: './agregar-movimiento.component.html',
   styleUrl: './agregar-movimiento.component.scss',
@@ -88,6 +94,32 @@ export class AgregarMovimientoComponent implements OnInit, OnChanges {
   // TODO: Obetener moneda y localizacion del usuario a traves del perfil
   monedaSelect = 'EUR';
   localizacionSelect = 'es-AR';
+
+  readonly fetchAccountsPage = (
+    params: PaginatedSelectQuery
+  ): Observable<PaginatedSelectPage> =>
+    this.movimientosService.getAllAccounts(params).pipe(
+      map((resp) => ({
+        items: (resp.data?.cuentas ?? []).map((c) => ({
+          id: c.id,
+          label: c.nombre,
+        })),
+        hasNextPage: Boolean(resp.data?.meta?.hasNextPage),
+      }))
+    );
+
+  readonly fetchCategoriesPage = (
+    params: PaginatedSelectQuery
+  ): Observable<PaginatedSelectPage> =>
+    this.movimientosService.getAllCategories(params).pipe(
+      map((resp) => ({
+        items: (resp.data?.categorias ?? []).map((c) => ({
+          id: c.id,
+          label: c.nombre,
+        })),
+        hasNextPage: Boolean(resp.data?.meta?.hasNextPage),
+      }))
+    );
 
   ngOnInit() {
     const today = new Date();

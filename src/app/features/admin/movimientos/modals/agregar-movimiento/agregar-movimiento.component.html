@@ -107,26 +107,16 @@
             >Cuenta</label
           >
 
-          <p-dropdown
+          <app-searchable-paginated-select
+            class="block mb-4"
             formControlName="cuenta_id"
-            [options]="cuentas"
-            optionLabel="nombre"
-            optionValue="id"
-            [filter]="true"
-            [filterPlaceholder]="'Buscar cuenta...'"
-            [checkmark]="true"
             inputId="cuenta"
             placeholder="Billetera virtual"
-            [style]="{
-              marginBottom: '1rem',
-            }"
-            class="p-component p-element p-inputnumber-input p-filled w-full"
-            styleClass=" p-component p-element p-inputnumber-input p-filled w-full"
-            inputStyleClass=" p-component p-element p-inputnumber-input p-filled w-full"
-            [virtualScroll]="false"
-            [virtualScrollItemSize]="cuentasLengthInterno"
-            [virtualScrollOptions]="{ showLoader: true }"
-            (onChange)="selectTypeWithAccount()" />
+            searchPlaceholder="Buscar cuenta..."
+            [pageSize]="20"
+            [debounceMs]="300"
+            [fetchPage]="fetchAccountsPage"
+            (selectionChange)="selectTypeWithAccount()" />
 
           <div
             *ngIf="
@@ -152,26 +142,16 @@
             >Categoria</label
           >
 
-          <p-dropdown
+          <app-searchable-paginated-select
+            class="block mb-4"
             formControlName="categoria_id"
-            [options]="categorias"
-            [checkmark]="true"
-            optionLabel="nombre"
-            optionValue="id"
-            [filter]="true"
-            [filterPlaceholder]="'Buscar categoria...'"
             inputId="categoria"
             placeholder="Comidas"
-            [style]="{
-              marginBottom: '1rem',
-            }"
-            class="p-component p-element p-inputnumber-input p-filled w-full"
-            styleClass=" p-component p-element p-inputnumber-input p-filled w-full"
-            inputStyleClass=" p-component p-element p-inputnumber-input p-filled w-full"
-            [virtualScroll]="false"
-            [virtualScrollItemSize]="categoriasLengthInterno"
-            [virtualScrollOptions]="{ showLoader: true }"
-            (onChange)="selectTypeWithCategory()" />
+            searchPlaceholder="Buscar categoria..."
+            [pageSize]="20"
+            [debounceMs]="300"
+            [fetchPage]="fetchCategoriesPage"
+            (selectionChange)="selectTypeWithCategory()" />
 
           <div
             *ngIf="
