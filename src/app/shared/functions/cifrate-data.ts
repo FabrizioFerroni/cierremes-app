@@ -21,8 +21,18 @@ function arrayBufferToBase64(buffer: ArrayBuffer | Uint8Array): string {
   return btoa(binary);
 }
 
+function generateNonce(): string {
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  let hex = '';
+  for (let i = 0; i < bytes.byteLength; i++) {
+    hex += bytes[i].toString(16).padStart(2, '0');
+  }
+  return hex;
+}
+
 /**
  * Cifra un payload según el contrato FR-20 usando WebCrypto:
+ * - Incluye ts (Date.now()) y nonce aleatorio (32 hex) contra repetición
  * - AES-256-GCM con IV aleatorio de 12 bytes
  * - Clave AES de 32 bytes cifrada con RSA-OAEP SHA-256
  * - Salida en base64 estándar: clave.iv.datos+tag
@@ -56,7 +66,15 @@ export async function cifrateData<T>(
     ['encrypt']
   );
 
-  const plaintext = new TextEncoder().encode(JSON.stringify(body));
+  const payloadWithReplayProtection = {
+    ...(body as Record<string, unknown>),
+    ts: Date.now(),
+    nonce: generateNonce(),
+  };
+
+  const plaintext = new TextEncoder().encode(
+    JSON.stringify(payloadWithReplayProtection)
+  );
   const encryptedDataWithTag = await subtle.encrypt(
     { name: 'AES-GCM', iv },
     aesKey,
