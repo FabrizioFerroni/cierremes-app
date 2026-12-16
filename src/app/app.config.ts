@@ -1,4 +1,8 @@
-import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
+import {
+  APP_INITIALIZER,
+  ApplicationConfig,
+  provideZoneChangeDetection,
+} from '@angular/core';
 import {
   BrowserAnimationsModule,
   provideAnimations,
@@ -16,10 +20,18 @@ import { MessageService } from 'primeng/api';
 import { errorHandlerInterceptor } from './core/interceptors/error-handler.interceptor';
 import { refreshInterceptor } from './core/interceptors/refresh.interceptor';
 import { AuthService } from './features/auth/services/auth.service';
+import { PublicKeyService } from './core/services/public-key.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }),
+    {
+      provide: APP_INITIALIZER,
+      useFactory: (publicKeyService: PublicKeyService) => () =>
+        publicKeyService.preload(),
+      deps: [PublicKeyService],
+      multi: true,
+    },
     provideRouter(
       routes,
       withComponentInputBinding(),
