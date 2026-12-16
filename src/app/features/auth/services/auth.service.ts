@@ -3,9 +3,7 @@ import { ILogin } from '../interfaces/login.interface';
 import {
   catchError,
   from,
-  map,
   Observable,
-  shareReplay,
   switchMap,
   throwError,
 } from 'rxjs';
@@ -21,69 +19,45 @@ import { RefreshResponse } from '../response/RefreshResponse';
 import { TokenService } from '@app/shared/services/token.service';
 import { IValidateUser } from '../interfaces/validate-user';
 import { ProfileResponse } from '../response/ProfileResponse';
+import { PublicKeyService } from '@app/core/services/public-key.service';
 
 const CLIENT_DATA_HEADER = 'X-Client-Data';
 
-type PublicKeyApiResponse =
-  | string
-  | {
-      clavePublica?: string;
-      publicKey?: string;
-      data?: string | { clavePublica?: string; publicKey?: string };
-    };
-
-function extractPublicKey(response: PublicKeyApiResponse): string {
-  if (typeof response === 'string') {
-    return response;
-  }
-  if (typeof response.clavePublica === 'string') {
-    return response.clavePublica;
-  }
-  if (typeof response.publicKey === 'string') {
-    return response.publicKey;
-  }
-  if (typeof response.data === 'string') {
-    return response.data;
-  }
-  if (response.data && typeof response.data.clavePublica === 'string') {
-    return response.data.clavePublica;
-  }
-  if (response.data && typeof response.data.publicKey === 'string') {
-    return response.data.publicKey;
-  }
-  throw new Error('No se pudo obtener la clave pública del servidor');
-}
-
-@Injectable()
+@Injectable({
+  providedIn: 'root',
+})
 export class AuthService extends BaseHttpService {
   private readonly tokenService = inject(TokenService);
-  private publicKey$?: Observable<string>;
+  private readonly publicKeyService = inject(PublicKeyService);
 
-  getPublicKey(): Observable<string> {
-    if (!this.publicKey$) {
-      this.publicKey$ = this.http
-        .get<PublicKeyApiResponse>(`${this.authUrl}/clave-publica`)
-        .pipe(
-          map(extractPublicKey),
-          shareReplay(1),
-          catchError((err) => {
-            this.publicKey$ = undefined;
-            return throwError(() => err);
-          })
-        );
-    }
-    return this.publicKey$;
+  getPublicKey(forceRefresh = false): Observable<string> {
+    return this.publicKeyService.getPublicKey(forceRefresh);
+  }
+
+  private sendEncrypted<TBody, TResponse>(
+    url: string,
+    body: TBody,
+    forceRefreshKey = false
+  ): Observable<TResponse> {
+    return this.getPublicKey(forceRefreshKey).pipe(
+      switchMap((publicKey) => from(cifrateData(publicKey, body))),
+      switchMap((encrypted) => {
+        const headers = new HttpHeaders().set(CLIENT_DATA_HEADER, encrypted);
+        return this.http.post<TResponse>(url, {}, { headers });
+      })
+    );
   }
 
   private postEncrypted<TBody, TResponse>(
     url: string,
     body: TBody
   ): Observable<TResponse> {
-    return this.getPublicKey().pipe(
-      switchMap((publicKey) => from(cifrateData(publicKey, body))),
-      switchMap((encrypted) => {
-        const headers = new HttpHeaders().set(CLIENT_DATA_HEADER, encrypted);
-        return this.http.post<TResponse>(url, {}, { headers });
+    return this.sendEncrypted<TBody, TResponse>(url, body, false).pipe(
+      catchError((err: unknown) => {
+        if (err instanceof HttpErrorResponse && err.status === 400) {
+          return this.sendEncrypted<TBody, TResponse>(url, body, true);
+        }
+        return throwError(() => err);
       })
     );
   }
