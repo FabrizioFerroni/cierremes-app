@@ -81,22 +81,22 @@ export class TokenService extends BaseHttpService {
     expires.setHours(expires.getHours() + 24);
     // expires.setHours(expires.getHours() + 1);
 
-    const tokenCifred = cifrateData(this.publicKey, body);
+    void cifrateData(this.publicKey, body).then((tokenCifred) => {
+      const recifredToken = this.cryptoService.encryptToken(tokenCifred);
 
-    const recifredToken = this.cryptoService.encryptToken(tokenCifred);
+      const domain = window.location.hostname;
+      const secure = environment.secureCookie;
 
-    const domain = window.location.hostname;
-    const secure = environment.secureCookie;
-
-    this.cookieService.set(
-      REFRESH_TOKEN_KEY,
-      recifredToken,
-      expires,
-      '/',
-      domain,
-      secure,
-      'Strict'
-    );
+      this.cookieService.set(
+        REFRESH_TOKEN_KEY,
+        recifredToken,
+        expires,
+        '/',
+        domain,
+        secure,
+        'Strict'
+      );
+    });
   }
 
   getCookieRefresh(): string | null {
