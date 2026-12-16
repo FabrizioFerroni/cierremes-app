@@ -127,11 +127,15 @@ describe('AuthService (FR-20)', () => {
     expect(headerVal).toBeTruthy();
     expect(headerVal!.split('.').length).toBe(3);
 
-    const decoded = await decryptHeaderPayload<typeof loginBody>(
-      headerVal!,
-      privateKey
-    );
-    expect(decoded).toEqual(loginBody);
+    const decoded = await decryptHeaderPayload<
+      typeof loginBody & { ts: number; nonce: string }
+    >(headerVal!, privateKey);
+    expect(decoded.email).toBe(loginBody.email);
+    expect(decoded.password).toBe(loginBody.password);
+    expect(typeof decoded.ts).toBe('number');
+    expect(typeof decoded.nonce).toBe('string');
+    expect(decoded.nonce.length).toBeGreaterThanOrEqual(16);
+    expect(decoded.nonce.length).toBeLessThanOrEqual(128);
 
     loginReq.flush({ status: true, message: 'ok', data: { token: 'jwt' } });
     const res = await loginPromise;
@@ -162,11 +166,18 @@ describe('AuthService (FR-20)', () => {
     const headerVal = regReq.request.headers.get('X-Client-Data');
     expect(headerVal).toBeTruthy();
 
-    const decoded = await decryptHeaderPayload<typeof registerBody>(
-      headerVal!,
-      privateKey
-    );
-    expect(decoded).toEqual(registerBody);
+    const decoded = await decryptHeaderPayload<
+      typeof registerBody & { ts: number; nonce: string }
+    >(headerVal!, privateKey);
+    expect(decoded.nombre).toBe(registerBody.nombre);
+    expect(decoded.apellido).toBe(registerBody.apellido);
+    expect(decoded.email).toBe(registerBody.email);
+    expect(decoded.password).toBe(registerBody.password);
+    expect(decoded.confirm_password).toBe(registerBody.confirm_password);
+    expect(typeof decoded.ts).toBe('number');
+    expect(typeof decoded.nonce).toBe('string');
+    expect(decoded.nonce.length).toBeGreaterThanOrEqual(16);
+    expect(decoded.nonce.length).toBeLessThanOrEqual(128);
 
     regReq.flush({ status: true, message: 'ok', data: 'created' });
     const res = await regPromise;

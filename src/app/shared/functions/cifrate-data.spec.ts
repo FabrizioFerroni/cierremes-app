@@ -90,6 +90,49 @@ describe('cifrateData (FR-20 WebCrypto)', () => {
     );
 
     const decryptedText = new TextDecoder().decode(decryptedBuffer);
-    expect(JSON.parse(decryptedText)).toEqual(payload);
+    const parsed = JSON.parse(decryptedText) as Record<string, unknown>;
+    expect(parsed['correo']).toBe(payload.correo);
+    expect(parsed['clave']).toBe(payload.clave);
+    expect(typeof parsed['ts']).toBe('number');
+    expect(Math.abs(Date.now() - (parsed['ts'] as number))).toBeLessThan(10_000);
+    expect(typeof parsed['nonce']).toBe('string');
+    expect((parsed['nonce'] as string).length).toBeGreaterThanOrEqual(16);
+    expect((parsed['nonce'] as string).length).toBeLessThanOrEqual(128);
+  });
+
+  it('genera un nonce distinto en cada petición', async () => {
+    const { publicKeyPem, privateKey } = await generateRsaTestKeyPair();
+    const payload = { correo: 'fabrizio@cierremes.app', clave: 'MiClaveSegura123!' };
+
+    const enc1 = await cifrateData(publicKeyPem, payload);
+    const enc2 = await cifrateData(publicKeyPem, payload);
+
+    const decrypt = async (token: string): Promise<Record<string, unknown>> => {
+      const [keyB64, ivB64, dataB64] = token.split('.');
+      const rawAesKey = await crypto.subtle.decrypt(
+        { name: 'RSA-OAEP' },
+        privateKey,
+        base64ToUint8Array(keyB64)
+      );
+      const aesKey = await crypto.subtle.importKey(
+        'raw',
+        rawAesKey,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['decrypt']
+      );
+      const decrypted = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: base64ToUint8Array(ivB64) },
+        aesKey,
+        base64ToUint8Array(dataB64)
+      );
+      return JSON.parse(new TextDecoder().decode(decrypted)) as Record<string, unknown>;
+    };
+
+    const p1 = await decrypt(enc1);
+    const p2 = await decrypt(enc2);
+    expect(typeof p1['nonce']).toBe('string');
+    expect(typeof p2['nonce']).toBe('string');
+    expect(p1['nonce']).not.toBe(p2['nonce']);
   });
 });
