@@ -1,14 +1,20 @@
 import angularConfig from '../../../../angular.json';
+import packageJson from '../../../../package.json';
 
 interface FileReplacement {
   replace: string;
   with: string;
 }
 
-describe('Configuración de build de producción (angular.json)', () => {
+describe('Configuración de build y proyecto (angular.json / package.json)', () => {
+  it('debe usar el nombre de proyecto cierremes-app en package.json y angular.json', () => {
+    expect(packageJson.name).toBe('cierremes-app');
+    expect(angularConfig.projects['cierremes-app']).toBeDefined();
+  });
+
   it('no debe exigir environment.prod.ts en fileReplacements de production', () => {
     const prodConfig =
-      angularConfig.projects.MisGastosApp.architect.build.configurations
+      angularConfig.projects['cierremes-app'].architect.build.configurations
         .production as { fileReplacements?: FileReplacement[] };
 
     const replacements = prodConfig.fileReplacements ?? [];
