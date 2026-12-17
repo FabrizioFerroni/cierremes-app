@@ -3,7 +3,7 @@
   "version": 1,
   "newProjectRoot": "projects",
   "projects": {
-    "MisGastosApp": {
+    "cierremes-app": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
@@ -446,7 +446,7 @@
         "serve": {
           "builder": "@angular-devkit/build-angular:dev-server",
           "options": {
-            "buildTarget": "MisGastosApp:build",
+            "buildTarget": "cierremes-app:build",
             "port": 4200,
             "host": "0.0.0.0",
             "disableHostCheck": true,
@@ -457,10 +457,10 @@
           },
           "configurations": {
             "production": {
-              "buildTarget": "MisGastosApp:build:production"
+              "buildTarget": "cierremes-app:build:production"
             },
             "development": {
-              "buildTarget": "MisGastosApp:build:development"
+              "buildTarget": "cierremes-app:build:development"
             }
           },
           "defaultConfiguration": "development"
